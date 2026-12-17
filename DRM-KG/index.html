@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>甲烷干重整（DRM）知识图谱 · M01–M03</title>
+<meta name="description" content="甲烷干重整（Dry Reforming of Methane）文献知识图谱：1509 篇文献抽取的催化剂、条件、性能与失活关系网络。">
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Serif+SC:wght@400;600;700;900&family=Noto+Sans+SC:wght@300;400;500;700&display=swap">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header>
+  <div class="head-in">
+    <div class="kicker"><span class="dot"></span>DRM Knowledge Graph · 文献级实体网络</div>
+    <h1>甲烷干重整（<em>DRM</em>）知识图谱</h1>
+    <p class="lede">
+      由 <b>1509 篇 DRM 文献</b>的结构化抽取表构建，按三档组织：
+      <b>M01 文献与材料基本信息关联网</b> → <b>M02 催化剂与技术路线</b> → <b>M03 条件—性能—失活</b>。
+      自由 3D 力导向布局，<b>右键固定节点</b>，按实体类型 / 反应模式 / 年份 / 路线逐层收敛。
+    </p>
+    <div class="tags">
+      <span class="tag">CH₄ + CO₂ → 2CO + 2H₂</span>
+      <span class="tag">ΔH°₂₉₈ = +247 kJ/mol</span>
+      <span class="tag" id="tagScale">— 篇文献 · — 个催化剂实体</span>
+      <span class="tag">3d-force-graph · GitHub Pages</span>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="panel">
+
+    <section class="block">
+      <div class="sec-head"><span class="sec-no">①</span><span class="sec-title">选择知识档位</span></div>
+      <div class="mods" id="mods"></div>
+      <div class="stats" id="stats"></div>
+    </section>
+
+    <section class="block">
+      <div class="sec-head"><span class="sec-title">检索与筛选</span></div>
+      <div class="search">
+        <span class="sicon">⌕</span>
+        <input id="q" type="search" placeholder="搜索文献 / 催化剂 / 载体 / 方法…">
+      </div>
+      <div id="filterBox"></div>
+      <p class="hint" id="filterHint">选择档位后可用：按反应模式、年份、技术路线与材料要素收敛图谱。</p>
+    </section>
+
+    <section class="block">
+      <div class="sec-head"><span class="sec-no">②</span><span class="sec-title">本档的关系结构</span></div>
+      <div id="relStruct"><p class="empty">请选择档位。</p></div>
+    </section>
+
+    <section class="block">
+      <div class="sec-head"><span class="sec-no">③</span><span class="sec-title">实体类型与具体实体</span></div>
+      <div id="entityTree"><p class="empty">请选择档位。</p></div>
+    </section>
+
+    <div class="actions">
+      <button class="btn primary" id="btnGen" disabled>生成关系图谱</button>
+      <button class="btn" id="btnFit">居中显示</button>
+    </div>
+    <p class="hint">左键拖动旋转 · 滚轮缩放 · 右键固定 / 释放节点 · 点击节点查看属性与邻接关系。</p>
+  </aside>
+
+  <section class="stage">
+    <div id="graph"></div>
+    <div id="labels"></div>
+
+    <div class="stage-top">
+      <div class="stage-title" id="stageTitle"><b>尚未生成图谱</b>① 选择档位后开始</div>
+      <div class="stage-tools">
+        <button class="tool on" id="btnLabels">标签</button>
+        <button class="tool on" id="btnPaper">文献节点</button>
+        <button class="tool" id="btnRotate">自动旋转</button>
+        <button class="tool" id="btnReset">重置筛选</button>
+      </div>
+    </div>
+
+    <div class="overlay" id="overlay">
+      <div class="o-no">KNOWLEDGE GRAPH</div>
+      <h3>正在加载数据…</h3>
+      <p id="ovText">M01 文献与材料基本信息关联网 · M02 催化剂与技术路线 · M03 条件—性能—失活</p>
+    </div>
+
+    <div class="legend" id="legend" style="display:none;">
+      <h4>实体类型</h4>
+      <div class="items" id="legendItems"></div>
+    </div>
+
+    <div class="stage-hint">
+      <b>节点</b> 按类型着色，大小随连接度<br>
+      <b>右键</b> 固定节点 · <b>点击</b> 查看属性
+    </div>
+
+    <div class="loadbar" id="loadbar">正在加载图谱数据…</div>
+
+    <div class="detail" id="detail">
+      <div class="d-top">
+        <div>
+          <h3 id="dName">—</h3>
+          <div class="d-type"><i id="dDot"></i><span id="dType">—</span></div>
+        </div>
+        <button class="x" id="dClose">×</button>
+      </div>
+      <div class="d-props" id="dProps"></div>
+      <div class="d-rel">
+        <h5>邻接关系</h5>
+        <div id="dRel"></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<footer>
+  <div class="f-in">
+    <div class="f-col">
+      <b>关于本图谱</b><br>
+      节点 = 实体，连线 = 关系，属性面板承载文献级 metadata（反应模式、温度、空速、进料比、转化率、H₂/CO、稳定性、积碳、烧结、中间体）。
+      三档共享同一套实体，只是关系子集不同：M01 只保留文献—材料归属，M02 保留技术路线与材料属性档，M03 保留条件—性能—失活链路。
+    </div>
+    <div class="f-col">
+      <b>如何更新数据</b><br>
+      把新的抽取表放到 <code>data/source/</code>，运行 <code>python3 build/build_kg.py</code> 重新生成
+      <code>data/M01.json</code>、<code>data/M02.json</code>、<code>data/M03.json</code> 与 <code>manifest.json</code>，推送后 GitHub Pages 自动更新。
+      节点字段 <code>id / name / type / m / props</code>，连线字段 <code>source / target / rel</code>。
+    </div>
+  </div>
+</footer>
+
+<script src="assets/app.js"></script>
+</body>
+</html>
