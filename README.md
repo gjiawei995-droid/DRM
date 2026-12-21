@@ -1,6 +1,6 @@
 # 甲烷干重整（DRM）知识图谱 · Knowledge Graph
 
-由 **1509 篇 DRM 文献**的结构化抽取表构建的交互式文献知识图谱：暗色学术风单页 + 3D 力导向网络 + 实体/关系逐层筛选，可直接托管在 GitHub Pages。
+由 **1509 篇 DRM 文献**的结构化抽取表构建的交互式文献知识图谱：3D 模式导向网络 + 实体/关系逐层筛选，可直接托管在 GitHub Pages。
 
 (https://gjiawei995-droid.github.io/DRM/DRM-KG/)
 
