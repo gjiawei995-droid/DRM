@@ -128,18 +128,42 @@ def canon_method(raw):
     return hits[0]
 
 
+from support_ext import SUPPORT_MAP_EXT, AS_IS_SUPPORT
+
+SUPPORT_NA = {"", "-", "—", "–", "/", "n/a", "na", "none", "null", "not reported", "未报道", "无", "未标注"}
+
+
+def _sup_key(x):
+    return re.sub(r"[\s_·]", "", str(x)).lower()
+
+
 def canon_support(raw):
-    t = s(raw).lower().replace(" ", "")
-    if t in NA or not t:
-        return "未注明载体"
+    """载体归一化：返回 (展示名, kind)。
+    kind: mapped 已归一标准族 / as_is 原文写法单列一类 / reported_none 原文未报道。"""
+    if raw is None:
+        return ("原文未报道", "reported_none")
+    t = s(raw).strip()
+    if t.lower() in SUPPORT_NA:
+        return ("原文未报道", "reported_none")
+    if t in SUPPORT_MAP_EXT:
+        return (SUPPORT_MAP_EXT[t], "mapped")
+    k = _sup_key(t)
+    for key, val in SUPPORT_MAP_EXT.items():
+        if _sup_key(key) == k:
+            return (val, "mapped")
+    # 旧关键词规则兜底（子串匹配）
     for key, name in SUPPORT_MAP:
-        if key in t:
-            return name
-    return "其他载体"
+        if key in k:
+            return (name, "mapped")
+    if t in AS_IS_SUPPORT:
+        return (t, "as_is")
+    # 未命中：按原文写法单列，不做猜测合并
+    return (t, "as_is")
 
 
-def catalyst_entity(raw):
-    """把 '5 wt% Ni-Ce/γ-Al2O3' 归并为 (id, 名称, 金属列表, 载体)。"""
+def catalyst_entity(raw, carrier_raw=""):
+    """把 '5 wt% Ni-Ce/γ-Al2O3' 归并为 (id, 名称, 金属列表, 载体)。
+    载体优先取 Carrier material 列；该列为空时再用配方串中解析出的载体。"""
     t = s(raw)
     if t.lower() in NA:
         return None
@@ -150,13 +174,13 @@ def catalyst_entity(raw):
     # 一格多体系：只取第一个「活性相/载体」形式的配方
     m = re.search(r"([A-Za-z0-9\-\.\(\)]{1,40})/([A-Za-z0-9\-\.]{1,28})", t)
     if m:
-        active, support_raw = m.group(1), m.group(2)
+        active, formula_sup = m.group(1), m.group(2)
     else:
         mm = re.search(r"([A-Z][a-z]?\d*\.?\d*(?:[A-Z][a-z]?\d*\.?\d*){1,4}O\d?)", t)  # 钙钛矿/氧化物通式
         if mm:
-            active, support_raw = mm.group(1), "perovskite"
+            active, formula_sup = mm.group(1), "perovskite"
         else:
-            active, support_raw = t[:60], ""
+            active, formula_sup = t[:60], ""
 
     metals, seen = [], set()
     for me in METALS:
@@ -165,24 +189,25 @@ def catalyst_entity(raw):
             metals.append(me)
     metals = metals[:3]
 
-    support = canon_support(support_raw)
-    if support == "其他载体":
+    support_source = s(carrier_raw) or formula_sup
+    support, skind = canon_support(support_source)
+    if skind == "as_is":
         low = s(raw).lower()
         if any(k in low for k in ("lanio3", "la2ni", "perovskite", "钙钛矿", "lanio")):
-            support = "钙钛矿"
+            support, skind = "钙钛矿", "mapped"
         elif "spinel" in low or "尖晶石" in low:
-            support = "尖晶石"
+            support, skind = "尖晶石", "mapped"
         elif "hydrotalcite" in low or "ldh" in low:
-            support = "水滑石 LDH"
+            support, skind = "水滑石 LDH", "mapped"
     if not metals:
         metals = ["其他金属"]
-    if support == "未注明载体" and set(metals) <= {"Al", "Si"}:
+    if skind == "reported_none" and set(metals) <= {"Al", "Si"}:
         return None  # 信息不足的碎片记录，不生成催化剂实体
 
     metals_sorted = sorted(metals, key=lambda x: (x not in ("Ni", "Co"), x))
     name = "-".join(metals_sorted) + "/" + support
     cid = "c_" + re.sub(r"[^A-Za-z0-9]", "", name)
-    return {"id": cid, "name": name, "metals": metals_sorted, "support": support}
+    return {"id": cid, "name": name, "metals": metals_sorted, "support": support, "support_kind": skind}
 
 
 def route_of(cat_name, metals):
@@ -271,6 +296,34 @@ def bin_feed(v):
     if ratio < 0.9:
         return ("f_co2", "富 CO2 进料")
     return ("f_ch4", "富 CH4 进料")
+
+
+def bin_amount(v):
+    """催化剂用量（mg）分档。"""
+    x = num(v)
+    if x is None:
+        return None
+    if x < 50:
+        return ("a_lt50", "催化剂用量 < 50 mg")
+    if x < 100:
+        return ("a_50", "催化剂用量 50–100 mg")
+    if x < 200:
+        return ("a_100", "催化剂用量 100–200 mg")
+    return ("a_200", "催化剂用量 ≥ 200 mg")
+
+
+def bin_runtime(v):
+    """反应时间（h）分档。"""
+    x = num(v)
+    if x is None:
+        return None
+    if x < 20:
+        return ("r_lt20", "反应时间 < 20 h")
+    if x < 50:
+        return ("r_20", "反应时间 20–50 h")
+    if x < 100:
+        return ("r_50", "反应时间 50–100 h")
+    return ("r_100", "反应时间 ≥ 100 h")
 
 
 def bin_stability(v):
@@ -443,7 +496,7 @@ for _idx, rec in enumerate(records, 1):
     doi = s(rec.get("DOI"))
     mode = s(rec.get("Reaction mode")) or "未注明模式"
     cat_raw = s(rec.get("Catalyst"))
-    cat = catalyst_entity(cat_raw)
+    cat = catalyst_entity(cat_raw, rec.get("Carrier material"))
     method = canon_method(rec.get("Material synthesis methods"))
 
     if year.isdigit():
@@ -497,6 +550,8 @@ for _idx, rec in enumerate(records, 1):
         (bin_ghsv, "空速", "condition"),
         (bin_pressure, "反应压力", "condition"),
         (bin_feed, "进料比", "condition"),
+        (bin_amount, "催化剂用量", "condition"),
+        (bin_runtime, "反应时间", "condition"),
         (bin_stability, "稳定性", "metric"),
         (lambda v: bin_conv(v, "CO2"), "CO2 转化", "metric"),
         (lambda v: bin_conv(v, "CH4"), "CH4 转化", "metric"),
@@ -505,7 +560,8 @@ for _idx, rec in enumerate(records, 1):
     ]:
         key = {
             "反应温度": "Reaction temperature (℃)", "空速": "Gas Hourly Space Velocity (GHSV)",
-            "反应压力": "Reaction pressure", "进料比": "Feed ratio", "稳定性": "Stability",
+            "反应压力": "Reaction pressure", "进料比": "Feed ratio", "催化剂用量": "Catalyst amount (mg)",
+            "反应时间": "Reaction time (h)", "稳定性": "Stability",
             "CO2 转化": "Conversion rate of CO2 (%)", "CH4 转化": "Conversion rate of CH4 (%)",
             "H2/CO": "H2/CO ratio", "积碳": "Carbon deposit amount",
         }[rel]
