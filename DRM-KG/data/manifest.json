@@ -4,38 +4,39 @@
  "modules": {
   "M01": {
    "file": "data/M01.json",
-   "nodes": 1933,
-   "links": 6071,
+   "nodes": 2219,
+   "links": 6793,
    "types": {
     "year": 31,
     "mode": 8,
     "paper": 1509,
-    "catalyst": 294,
+    "catalyst": 489,
     "metal": 34,
-    "support": 23,
+    "support": 114,
     "method": 34
    }
   },
   "M02": {
    "file": "data/M02.json",
-   "nodes": 410,
-   "links": 2626,
+   "nodes": 696,
+   "links": 3930,
    "types": {
-    "catalyst": 294,
+    "catalyst": 489,
     "metal": 34,
-    "support": 23,
+    "support": 114,
     "method": 34,
+    "condition": 4,
     "route": 4,
-    "property": 21
+    "property": 17
    }
   },
   "M03": {
    "file": "data/M03.json",
-   "nodes": 1567,
-   "links": 6655,
+   "nodes": 1575,
+   "links": 8709,
    "types": {
     "paper": 1509,
-    "condition": 19,
+    "condition": 27,
     "metric": 25,
     "intermediate": 11,
     "deact": 3
