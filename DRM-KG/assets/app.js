@@ -4,20 +4,25 @@
    由 build/build_kg.py 生成，可直接部署到 GitHub Pages
    ============================================================ */
 
+/* 配色按三档语义分组：
+   M01 文献与材料层：paper / catalyst / metal / support / method / year / mode
+   M02 技术路线层：route / property（catalyst · metal · support 复用 M01 色）
+   M03 条件—性能—失活：condition / metric / deact / intermediate
+   深色背景下保持高区分度，图例与节点使用同一颜色。 */
 const TYPES = {
-  paper:        { label: '文献',        color: '#b0bec5' },
-  catalyst:     { label: '催化剂',      color: '#ff8a65' },
-  metal:        { label: '活性金属',    color: '#66bb6a' },
-  support:      { label: '载体',        color: '#26a69a' },
-  method:       { label: '制备方法',    color: '#bcaaa4' },
-  year:         { label: '发表年份',    color: '#90a4ae' },
-  mode:         { label: '反应模式',    color: '#4dd0e1' },
-  route:        { label: '技术路线',    color: '#ffd54f' },
+  paper:        { label: '文献',        color: '#8ea9c1' },
+  catalyst:     { label: '催化剂',      color: '#ff6b5b' },
+  metal:        { label: '活性金属',    color: '#4cc96a' },
+  support:      { label: '载体',        color: '#1fc8b8' },
+  method:       { label: '制备方法',    color: '#e0a96d' },
+  year:         { label: '发表年份',    color: '#7fa8d9' },
+  mode:         { label: '反应模式',    color: '#38c6d9' },
+  route:        { label: '技术路线',    color: '#ffd23f' },
   property:     { label: '材料属性档',  color: '#8d9eff' },
-  condition:    { label: '反应条件',    color: '#64b5f6' },
+  condition:    { label: '反应条件',    color: '#3fa9f5' },
   metric:       { label: '性能指标',    color: '#f06292' },
-  deact:        { label: '失活行为',    color: '#e57373' },
-  intermediate: { label: '关键中间体',  color: '#ce93d8' }
+  deact:        { label: '失活行为',    color: '#ff5a5a' },
+  intermediate: { label: '关键中间体',  color: '#c77ddc' }
 };
 
 const TYPE_ORDER = ['mode', 'year', 'paper', 'metal', 'support', 'method', 'catalyst',
