@@ -1,0 +1,99 @@
+{
+ "generated_from": "DRM_Catalyst_Entity_Data_all.xlsx",
+ "record_count": 1509,
+ "modules": {
+  "M01": {
+   "file": "data/M01.json",
+   "nodes": 2219,
+   "links": 6793,
+   "types": {
+    "year": 31,
+    "mode": 8,
+    "paper": 1509,
+    "catalyst": 489,
+    "metal": 34,
+    "support": 114,
+    "method": 34
+   }
+  },
+  "M02": {
+   "file": "data/M02.json",
+   "nodes": 696,
+   "links": 3930,
+   "types": {
+    "catalyst": 489,
+    "metal": 34,
+    "support": 114,
+    "method": 34,
+    "route": 4,
+    "property": 21
+   }
+  },
+  "M03": {
+   "file": "data/M03.json",
+   "nodes": 1567,
+   "links": 6655,
+   "types": {
+    "paper": 1509,
+    "condition": 19,
+    "metric": 25,
+    "intermediate": 11,
+    "deact": 3
+   }
+  }
+ },
+ "type_labels": {
+  "paper": "文献",
+  "catalyst": "催化剂",
+  "metal": "活性金属",
+  "support": "载体",
+  "method": "制备方法",
+  "year": "发表年份",
+  "mode": "反应模式",
+  "route": "技术路线",
+  "property": "材料属性档",
+  "condition": "反应条件",
+  "metric": "性能指标",
+  "deact": "失活行为",
+  "intermediate": "关键中间体"
+ },
+ "routes": {
+  "R1": "R1 单金属负载型",
+  "R2": "R2 双金属 / 合金",
+  "R3": "R3 贵金属体系",
+  "R4": "R4 钙钛矿 / 尖晶石 / 水滑石衍生"
+ },
+ "years": [
+  "1997",
+  "1998",
+  "1999",
+  "2000",
+  "2001",
+  "2002",
+  "2003",
+  "2004",
+  "2005",
+  "2006",
+  "2007",
+  "2008",
+  "2009",
+  "2010",
+  "2011",
+  "2012",
+  "2013",
+  "2014",
+  "2015",
+  "2016",
+  "2017",
+  "2018",
+  "2019",
+  "2020",
+  "2021",
+  "2022",
+  "2023",
+  "2024",
+  "2025",
+  "2026",
+  "2027"
+ ]
+}
