@@ -2,7 +2,7 @@
 
 由 **1509 篇 DRM 文献**的结构化抽取表构建的交互式文献知识图谱：暗色学术风单页 + 3D 力导向网络 + 实体/关系逐层筛选，可直接托管在 GitHub Pages。
 
-![M01 文献与材料基本信息关联网](docs/preview.jpg)
+(https://gjiawei995-droid.github.io/DRM/DRM-KG/)
 
 图谱按三档组织，三档共享同一套实体，只是关系子集不同：
 
