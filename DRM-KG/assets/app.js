@@ -15,7 +15,7 @@ const TYPES = {
   metal:        { label: '活性金属',    color: '#4cc96a' },
   support:      { label: '载体',        color: '#1fc8b8' },
   method:       { label: '制备方法',    color: '#e0a96d' },
-  year:         { label: '发表年份',    color: '#7fa8d9' },
+  year:         { label: '发表年份',    color: '#3388dd' },
   mode:         { label: '反应模式',    color: '#38c6d9' },
   route:        { label: '技术路线',    color: '#ffd23f' },
   property:     { label: '材料属性档',  color: '#8d9eff' },
