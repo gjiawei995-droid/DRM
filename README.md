@@ -29,7 +29,7 @@ python3 build/build_kg.py
 DRM-KG/
 ├── index.html                     # 页面骨架（无内联数据）
 ├── assets/
-│   ├── style.css                  # 暗色学术风样式
+│   ├── style.css                  # 样式
 │   └── app.js                     # 3D 渲染、筛选、标签投影、详情面板
 ├── data/
 │   ├── manifest.json              # 模块统计、类型标签、年份列表
