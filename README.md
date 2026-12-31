@@ -2,9 +2,9 @@
 
 由 **1509 篇 DRM 文献**的结构化抽取表构建的交互式文献知识图谱：暗色学术风单页 + 3D 力导向网络 + 实体/关系逐层筛选，可直接托管在 GitHub Pages。
 
-![M01 文献与材料基本信息关联网](docs/preview.jpg)
+(https://gjiawei995-droid.github.io/DRM/DRM-KG/)
 
-图谱按三档组织，三档共享同一套实体，只是关系子集不同；M03 的起点是催化剂实体，不再经过文献层：
+图谱按三档组织，三档共享同一套实体，只是关系子集不同；
 
 | 档位 | 名称 | 包含的关系 | 规模 |
 | --- | --- | --- | --- |
@@ -84,11 +84,11 @@ git init
 git add .
 git commit -m "DRM knowledge graph: 1509 papers, M01-M03"
 git branch -M main
-git remote add origin https://github.com/<你的账号>/drm-kg.git
+git remote add origin https://github.com/gjiawei995-droid/drm-kg.git
 git push -u origin main
 ```
 
-然后在仓库 **Settings → Pages** 里把 Source 设为 `Deploy from a branch` → `main` / `root`，一两分钟后访问 `https://<你的账号>.github.io/drm-kg/`。
+然后在仓库 **Settings → Pages** 里把 Source 设为 `Deploy from a branch` → `main` / `root`，一两分钟后访问 `https://gjiawei995-droid.github.io/drm-kg/`。
 
 几个注意点：
 
@@ -111,4 +111,4 @@ git push -u origin main
 
 ## 数据来源
 
-`data/source/DRM_Catalyst_Entity_Data_all.xlsx`：自行整理的 DRM 文献抽取表（1509 篇，含 DOI 与 SI 核查状态）。若对外发布，请确认所引文献的版权与数据库许可。
+`data/source/DRM_Catalyst_Entity_Data_all.xlsx`：自行整理的 DRM 文献抽取表（原1874篇，现筛选出1509篇，基本涵盖 DOI 与 SI 核查状态，仍可以进行更新迭代）。若对外发布，请确认所引文献的版权与数据库许可。
