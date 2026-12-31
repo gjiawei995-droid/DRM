@@ -133,8 +133,12 @@ from support_ext import SUPPORT_MAP_EXT, AS_IS_SUPPORT
 SUPPORT_NA = {"", "-", "—", "–", "/", "n/a", "na", "none", "null", "not reported", "未报道", "无", "未标注"}
 
 
+_SUB_DIGITS = str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789")
+
+
 def _sup_key(x):
-    return re.sub(r"[\s_·]", "", str(x)).lower()
+    # 统一下标数字写法：SiO₂ ≡ SiO2、Al₂O₃ ≡ Al2O3，避免同一载体被拆成两个节点
+    return re.sub(r"[\s_·]", "", str(x).translate(_SUB_DIGITS)).lower()
 
 
 def canon_support(raw):
@@ -408,12 +412,20 @@ def deact_node(v):
 
 
 INTER_MAP = [
+    # 缩写写法（新版源表大量使用 V_O / O_latt / CO3* / HCOO* 这类标记），需排在长词组之前
+    ("hcoo", "甲酸盐中间体"), ("hco3", "碳酸氢盐中间体"),
+    ("co3", "碳酸盐中间体"),
+    ("v_o", "氧空位 Oxygen vacancy"), ("v o", "氧空位 Oxygen vacancy"),
+    ("o_latt", "晶格氧 Lattice oxygen"), ("o_surf", "表面氧物种"), ("o_active", "表面氧物种"),
+    ("c_surf", "表面碳物种 Cα/Cβ"), ("cα", "表面碳物种 Cα/Cβ"), ("cβ", "表面碳物种 Cα/Cβ"),
+    ("reactive c", "活性碳物种 Reactive C"),
+    # 全称写法
     ("oxygen vacanc", "氧空位 Oxygen vacancy"), ("vacanc", "氧空位 Oxygen vacancy"),
     ("lattice oxygen", "晶格氧 Lattice oxygen"), ("surface oxygen", "表面氧物种"),
     ("carbonate", "碳酸盐中间体"), ("formate", "甲酸盐中间体"),
     ("chx", "CHx 中间体"), ("carbide", "金属碳化物"), ("ni2+", "Ni²⁺ 物种"),
     ("ni0", "Ni⁰ 活性位"), ("hydroxyl", "羟基 OH"), ("oh", "羟基 OH"),
-    ("co*", "吸附态 CO"), ("methoxy", "甲氧基"),
+    ("co*", "吸附态 CO"), ("o*", "表面氧物种"), ("methoxy", "甲氧基"),
 ]
 
 
@@ -428,11 +440,25 @@ def inter_node(v):
 
 
 # ---------------------------------------------------------------- 读取源表
+# 列名别名：源表改过表头写法时（如粒径 nm → μm），按别名继续取同一列，避免整列丢失
+COL_ALIASES = {
+    "Particle size (nm)": ["Particle size (μm)", "Particle size (um)", "Particle size (µm)", "Particle size"],
+}
 wb = openpyxl.load_workbook(SRC, read_only=True, data_only=True)
 ws = wb["Sheet1"]
 rows = [r for r in ws.iter_rows(values_only=True)]
 hdr = [s(h) for h in rows[0]]
 H = {h: i for i, h in enumerate(hdr)}
+for canon, alts in COL_ALIASES.items():
+    if canon not in H:
+        for a in alts:
+            if a in H:
+                H[canon] = H[a]
+                print("列名别名：%s ← %s" % (canon, a))
+                if "μ" in a or "u" in a.split("(")[-1]:
+                    print("提示：源表粒径列标注为微米(μm)，但数值量级仍是纳米档（中位约 10、最大 500）；"
+                          "本脚本按 nm 阈值分档，如需按 μm 换算请先确认。")
+                break
 records = []
 for r in rows[1:]:
     if not any(r):
@@ -487,6 +513,7 @@ def add_link(a, b, rel):
 cat_rows = defaultdict(list)
 year_counter = Counter()
 mode_counter = Counter()
+m03_skip_no_cat = 0
 
 for _idx, rec in enumerate(records, 1):
     file_no = s(rec.get("File"))[:4] or "0000"
@@ -521,14 +548,14 @@ for _idx, rec in enumerate(records, 1):
         文件=s(rec.get("File")),
     )
     pname = "%s · %s" % (pid.upper(), (title[:38] + "…") if len(title) > 38 else (title or cat_raw))
-    add_node(pid, pname, "paper", ["M01", "M03"], **paper_props)
+    add_node(pid, pname, "paper", ["M01"], **paper_props)
 
     if year.isdigit():
         add_link(pid, "y" + year, "发表年份")
     add_link(pid, mid_mode, "反应模式")
 
     if cat:
-        add_node(cat["id"], cat["name"], "catalyst", ["M01", "M02"],
+        add_node(cat["id"], cat["name"], "catalyst", ["M01", "M02", "M03"],
                  催化剂=cat["name"], 载体=cat["support"], 活性金属="、".join(cat["metals"]))
         add_link(pid, cat["id"], "研究体系")
         cat_rows[cat["id"]].append(rec)
@@ -544,43 +571,47 @@ for _idx, rec in enumerate(records, 1):
         add_node(mid2, method, "method", ["M01", "M02"], 方法=method)
         add_link(cat["id"], mid2, "制备方法")
 
-    # ---- M03：条件与性能 ----
-    for fn, rel, ntype in [
-        (bin_temp, "反应温度", "condition"),
-        (bin_ghsv, "空速", "condition"),
-        (bin_pressure, "反应压力", "condition"),
-        (bin_feed, "进料比", "condition"),
-        (bin_amount, "催化剂用量", "condition"),
-        (bin_runtime, "反应时间", "condition"),
-        (bin_stability, "稳定性", "metric"),
-        (lambda v: bin_conv(v, "CO2"), "CO2 转化", "metric"),
-        (lambda v: bin_conv(v, "CH4"), "CH4 转化", "metric"),
-        (bin_h2co, "H2/CO", "metric"),
-        (bin_coke, "积碳", "metric"),
-    ]:
-        key = {
-            "反应温度": "Reaction temperature (℃)", "空速": "Gas Hourly Space Velocity (GHSV)",
-            "反应压力": "Reaction pressure", "进料比": "Feed ratio", "催化剂用量": "Catalyst amount (mg)",
-            "反应时间": "Reaction time (h)", "稳定性": "Stability",
-            "CO2 转化": "Conversion rate of CO2 (%)", "CH4 转化": "Conversion rate of CH4 (%)",
-            "H2/CO": "H2/CO ratio", "积碳": "Carbon deposit amount",
-        }[rel]
-        b = fn(rec.get(key))
-        if b:
-            bid, bname = b
-            add_node(bid, bname, ntype, ["M03"])
-            add_link(pid, bid, rel)
+    # ---- M03：条件—性能—失活（起点是催化剂实体，不再挂文献节点） ----
+    src = cat["id"] if cat else None
+    if src is None:
+        m03_skip_no_cat += 1
+    else:
+        for fn, rel, ntype in [
+            (bin_temp, "反应温度", "condition"),
+            (bin_ghsv, "空速", "condition"),
+            (bin_pressure, "反应压力", "condition"),
+            (bin_feed, "进料比", "condition"),
+            (bin_amount, "催化剂用量", "condition"),
+            (bin_runtime, "反应时间", "condition"),
+            (bin_stability, "稳定性", "metric"),
+            (lambda v: bin_conv(v, "CO2"), "CO2 转化", "metric"),
+            (lambda v: bin_conv(v, "CH4"), "CH4 转化", "metric"),
+            (bin_h2co, "H2/CO", "metric"),
+            (bin_coke, "积碳", "metric"),
+        ]:
+            key = {
+                "反应温度": "Reaction temperature (℃)", "空速": "Gas Hourly Space Velocity (GHSV)",
+                "反应压力": "Reaction pressure", "进料比": "Feed ratio", "催化剂用量": "Catalyst amount (mg)",
+                "反应时间": "Reaction time (h)", "稳定性": "Stability",
+                "CO2 转化": "Conversion rate of CO2 (%)", "CH4 转化": "Conversion rate of CH4 (%)",
+                "H2/CO": "H2/CO ratio", "积碳": "Carbon deposit amount",
+            }[rel]
+            b = fn(rec.get(key))
+            if b:
+                bid, bname = b
+                add_node(bid, bname, ntype, ["M03"])
+                add_link(src, bid, rel)
 
-    d = deact_node(rec.get("Degree of sintering"))
-    if d:
-        add_node(d[0], d[1], "deact", ["M03"])
-        add_link(pid, d[0], "烧结行为")
+        d = deact_node(rec.get("Degree of sintering"))
+        if d:
+            add_node(d[0], d[1], "deact", ["M03"])
+            add_link(src, d[0], "烧结行为")
 
-    it = inter_node(rec.get("Key intermediate"))
-    if it:
-        iid = _uid("i_", it)
-        add_node(iid, it, "intermediate", ["M03"], 中间体=it)
-        add_link(pid, iid, "关键中间体")
+        it = inter_node(rec.get("Key intermediate"))
+        if it:
+            iid = _uid("i_", it)
+            add_node(iid, it, "intermediate", ["M03"], 中间体=it)
+            add_link(src, iid, "关键中间体")
 
 # ---------------------------------------------------------------- M02：路线与催化剂属性
 def agg_bin(rows_, getter, binner, by="median"):
@@ -624,14 +655,14 @@ def bin_area(v):
     if v is None:
         return None
     if v < 50:
-        return ("a_lt50", "比表面 < 50 m²/g")
+        return ("sa_lt50", "比表面 < 50 m²/g")
     if v < 100:
-        return ("a_50", "比表面 50–100 m²/g")
+        return ("sa_50", "比表面 50–100 m²/g")
     if v < 200:
-        return ("a_100", "比表面 100–200 m²/g")
+        return ("sa_100", "比表面 100–200 m²/g")
     if v < 300:
-        return ("a_200", "比表面 200–300 m²/g")
-    return ("a_300", "比表面 ≥ 300 m²/g")
+        return ("sa_200", "比表面 200–300 m²/g")
+    return ("sa_300", "比表面 ≥ 300 m²/g")
 
 
 def bin_calct(v):
@@ -682,6 +713,17 @@ for n in nodes.values():
     for m in n["m"]:
         if m in nodes_by_module:
             nodes_by_module[m].append(n)
+# M03 只保留真正连上条件/性能的实体：一条数值都没有的催化剂不画进 M03（否则是孤立点）
+_ids03 = {n["id"] for n in nodes_by_module["M03"]}
+_ls03 = [l for l in links if l["source"] in _ids03 and l["target"] in _ids03]
+_deg03 = set()
+for l in _ls03:
+    _deg03.add(l["source"])
+    _deg03.add(l["target"])
+_dropped = [n["name"] for n in nodes_by_module["M03"] if n["id"] not in _deg03]
+nodes_by_module["M03"] = [n for n in nodes_by_module["M03"] if n["id"] in _deg03]
+if _dropped:
+    print("M03：剔除 %d 个没有任何条件/性能连接的孤立实体（%s）" % (len(_dropped), "、".join(_dropped[:5])))
 
 manifest = {"generated_from": "DRM_Catalyst_Entity_Data_all.xlsx",
             "record_count": len(records), "modules": {}}
@@ -716,3 +758,5 @@ print("催化剂：%d 个归一实体（原始 %d 个写法）" %
       (sum(1 for n in nodes.values() if n["type"] == "catalyst"),
        len({s(r.get("Catalyst")) for r in records})))
 print("总节点：%d，总关系：%d" % (len(nodes), len(links)))
+if m03_skip_no_cat:
+    print("提示：%d 条记录因 Catalyst 列为空，未进入 M03（无催化剂可挂）" % m03_skip_no_cat)
