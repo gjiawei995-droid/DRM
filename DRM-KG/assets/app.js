@@ -7,7 +7,7 @@
 /* 配色按三档语义分组：
    M01 文献与材料层：paper / catalyst / metal / support / method / year / mode
    M02 技术路线层：route / property（catalyst · metal · support 复用 M01 色）
-   M03 条件—性能—失活：condition / metric / deact / intermediate
+   M03 催化剂—条件—性能—失活：catalyst / condition / metric / deact / intermediate（不从文献层起步）
    深色背景下保持高区分度，图例与节点使用同一颜色。 */
 const TYPES = {
   paper:        { label: '文献',        color: '#8ea9c1' },
@@ -15,7 +15,7 @@ const TYPES = {
   metal:        { label: '活性金属',    color: '#4cc96a' },
   support:      { label: '载体',        color: '#1fc8b8' },
   method:       { label: '制备方法',    color: '#e0a96d' },
-  year:         { label: '发表年份',    color: '#3388dd' },
+  year:         { label: '发表年份',    color: '#7fa8d9' },
   mode:         { label: '反应模式',    color: '#38c6d9' },
   route:        { label: '技术路线',    color: '#ffd23f' },
   property:     { label: '材料属性档',  color: '#8d9eff' },
@@ -45,10 +45,10 @@ const MODULES = {
   },
   M03: {
     no: 'M03',
-    title: '条件—性能—失活',
-    parts: '文献 → 温度 / 反应时间 / 用量 / 空速 / 压力 / 进料 → 转化率 · H₂/CO · 稳定性 → 积碳 · 烧结 · 中间体',
-    question: '在什么条件下跑出什么性能？性能与积碳、烧结、关键中间体如何关联？',
-    filters: ['mode', 'decade']
+    title: '催化剂—条件—性能—失活',
+    parts: '催化剂 → 温度 / 反应时间 / 用量 / 空速 / 压力 / 进料 → 转化率 · H₂/CO · 稳定性 → 积碳 · 烧结 · 中间体',
+    question: '哪类催化剂在什么条件下跑出什么性能？性能与积碳、烧结、关键中间体如何关联？',
+    filters: ['support', 'metal']
   }
 };
 
@@ -215,8 +215,16 @@ function matchFilter(n, kind) {
   if (kind === 'mode') return n.type === 'paper' && p['反应模式'] === state.mode;
   if (kind === 'decade') return n.type === 'paper' && decadeOf(p['年份']) === state.decade;
   if (kind === 'route') return n.type === 'catalyst' && data().routeOf[n.id] === state.route;
-  if (kind === 'support') return n.type === 'support' && n.name === state.support;
-  if (kind === 'metal') return n.type === 'metal' && n.name === state.metal;
+  if (kind === 'support') {
+    if (n.type === 'support') return n.name === state.support;
+    if (state.module === 'M03' && n.type === 'catalyst') return (p['载体'] || '') === state.support;
+    return false;
+  }
+  if (kind === 'metal') {
+    if (n.type === 'metal') return n.name === state.metal;
+    if (state.module === 'M03' && n.type === 'catalyst') return (p['活性金属'] || '').split('、').indexOf(state.metal) >= 0;
+    return false;
+  }
   return true;
 }
 
@@ -337,7 +345,20 @@ function renderFilters() {
     box.appendChild(wrap);
   };
 
-  if (state.module === 'M03' || state.module === 'M01') {
+  if (state.module === 'M03') {
+    const cats = d.nodes.filter(n => n.type === 'catalyst');
+    const cnt = {};
+    cats.forEach(n => {
+      const sp = (n.props['载体'] || '').trim();
+      if (sp) cnt['s:' + sp] = (cnt['s:' + sp] || 0) + 1;
+      (n.props['活性金属'] || '').split('、').filter(Boolean).forEach(m => { cnt['m:' + m] = (cnt['m:' + m] || 0) + 1; });
+    });
+    const top = k => Object.entries(cnt).filter(([x]) => x[0] === k)
+      .sort((x, y) => y[1] - x[1]).slice(0, 12).map(([x]) => [x.slice(2), x.slice(2)]);
+    line('载体（Top12）', [['all', '全部载体']].concat(top('s')), state.support, v => { state.support = v; });
+    line('活性金属（Top12）', [['all', '全部金属']].concat(top('m')), state.metal, v => { state.metal = v; });
+  }
+  if (state.module === 'M01') {
     const modes = d.nodes.filter(n => n.type === 'mode').map(n => n.name);
     const syncPaper = () => {
       if ((state.mode !== 'all' || state.decade !== 'all') && state.hidePaper) {
@@ -639,8 +660,9 @@ function renderGraph() {
 
   const m = MODULES[state.module];
   const actCount = activeFilters().length + (state.q.trim().length >= 2 ? 1 : 0);
+  const hasPaperNode = nodesOut.some(n => n.type === 'paper');
   $('#stageTitle').innerHTML = `<b>${m.no} · ${m.title}</b>节点 ${nodesOut.length} · 关系 ${linksOut.length}` +
-    (actCount ? ' · 已筛选' : '') + (state.hidePaper ? ' · 已隐藏文献节点' : '');
+    (actCount ? ' · 已筛选' : '') + (hasPaperNode && state.hidePaper ? ' · 已隐藏文献节点' : '');
 
   const typesInView = TYPE_ORDER.filter(t => nodesOut.some(n => n.type === t));
   $('#legendItems').innerHTML = typesInView
@@ -709,10 +731,12 @@ function setModule(key) {
   state.pins = {};
   state.mode = 'all'; state.decade = 'all';
   state.route = 'all'; state.support = 'all'; state.metal = 'all';
-  state.hidePaper = (key !== 'M03');
+  state.hidePaper = (key !== 'M01');
   $('#btnPaper').classList.toggle('on', !state.hidePaper);
   $('#btnGen').disabled = false;
   loadModule(key).then(() => {
+    const hasPaper = (cache[key].nodes || []).some(n => n.type === 'paper');
+    $('#btnPaper').style.display = hasPaper ? '' : 'none';
     renderAll();
     if (window.innerWidth <= 1080) {
       setTimeout(() => document.querySelector('.stage').scrollIntoView({ behavior: 'smooth', block: 'start' }), 250);
@@ -871,7 +895,7 @@ function finish() {
   renderAll();
   const ov = $('#overlay');
   ov.querySelector('h3').textContent = '选择档位，展开它的关系结构';
-  ov.querySelector('p').innerHTML = 'M01 文献与材料基本信息关联网 · M02 催化剂与技术路线 · M03 条件—性能—失活<br>每档约 1.5k–2k 实体，可按类型、实体与 metadata 逐层收敛。';
+  ov.querySelector('p').innerHTML = 'M01 文献与材料基本信息关联网 · M02 催化剂与技术路线 · M03 催化剂—条件—性能—失活<br>M03 以催化剂为起点直接连条件与性能，可按类型、实体与 metadata 逐层收敛。';
   setTimeout(sizeStage, 200);
 }
 
