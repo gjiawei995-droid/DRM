@@ -25,17 +25,16 @@
     "metal": 34,
     "support": 140,
     "method": 33,
-    "condition": 4,
     "route": 4,
-    "property": 17
+    "property": 21
    }
   },
   "M03": {
    "file": "data/M03.json",
-   "nodes": 1578,
-   "links": 11584,
+   "nodes": 581,
+   "links": 6455,
    "types": {
-    "paper": 1509,
+    "catalyst": 512,
     "condition": 27,
     "metric": 25,
     "intermediate": 14,
